@@ -1,0 +1,16 @@
+<Solution>
+  <Project Path="AdventOfCode.Core/AdventOfCode.Core.csproj" />
+  <Project Path="AdventOfCode.Generation/AdventOfCode.Generation.csproj" />
+  <Project Path="AdventOfCode2015/AdventOfCode2015.csproj" />
+  <Project Path="AdventOfCode2016/AdventOfCode2016.csproj" />
+  <Project Path="AdventOfCode2017/AdventOfCode2017.csproj" />
+  <Project Path="AdventOfCode2018/AdventOfCode2018.csproj" />
+  <Project Path="AdventOfCode2019/AdventOfCode2019.csproj" />
+  <Project Path="AdventOfCode2020/AdventOfCode2020.csproj" />
+  <Project Path="AdventOfCode2021/AdventOfCode2021.csproj" />
+  <Project Path="AdventOfCode2022/AdventOfCode2022.csproj" />
+  <Project Path="AdventOfCode2023/AdventOfCode2023.csproj" />
+  <Project Path="AdventOfCode2024/AdventOfCode2024.csproj" />
+  <Project Path="AdventOfCode2025/AdventOfCode2025.csproj" />
+  <Project Path="AdventOfCode2026/AdventOfCode2026.csproj" />
+</Solution>

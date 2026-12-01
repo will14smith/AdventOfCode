@@ -8,11 +8,11 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="FluentAssertions" Version="6.12.0" />
-        <PackageReference Include="JetBrains.Annotations" Version="2023.3.0" />
-        <PackageReference Include="Superpower" Version="3.0.0" />
+        <PackageReference Include="FluentAssertions" Version="8.11.0" />
+        <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" />
+        <PackageReference Include="Superpower" Version="3.2.1" />
 
-        <PackageReference Include="xunit" Version="2.6.3" />
+        <PackageReference Include="xunit" Version="2.9.3" />
     </ItemGroup>
     
 </Project>
