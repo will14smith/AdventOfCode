@@ -1,6 +1,4 @@
-﻿using Microsoft.Z3;
-
-namespace AdventOfCode2026;
+﻿namespace AdventOfCode2026;
 
 [Day]
 public partial class Day07 : LineDay<Day07.Instruction, string, string>
@@ -10,9 +8,9 @@ public partial class Day07 : LineDay<Day07.Instruction, string, string>
     public record From(string Label, Position Offset, string Base);
 
     public record Between(string Label, string A, string B);
-    
+
     public union Instruction(At, From, Between);
-    
+
     protected override Instruction ParseLine(string input)
     {
         var labelEndIndex = input.IndexOf(' ');
@@ -57,69 +55,215 @@ public partial class Day07 : LineDay<Day07.Instruction, string, string>
     {
         return Solve(instructions, "X");
     }
-    
+
     private static string Solve(IEnumerable<Instruction> instructions, string destination)
     {
-        using var ctx = new Context();
-    
-        var symbols = new Dictionary<string, (RealExpr X, RealExpr Y)>();
-    
-        using var solver = ctx.MkSolver();
+        var solver = new GaussianElimination();
+
         foreach (var instruction in instructions)
         {
             switch (instruction)
             {
                 case At at:
-                {
-                    var labelSymbol = GetLabelSymbols(at.Label);
-    
-                    solver.Add(ctx.MkEq(labelSymbol.X, ctx.MkInt(at.Position.X)));
-                    solver.Add(ctx.MkEq(labelSymbol.Y, ctx.MkInt(at.Position.Y)));
+                    solver.AddRow(new Dictionary<string, decimal>
+                    {
+                        [$"{at.Label}_x"] = 1,
+                        [GaussianElimination.ConstantKey] = at.Position.X,
+                    });
+
+                    solver.AddRow(new Dictionary<string, decimal>
+                    {
+                        [$"{at.Label}_y"] = 1,
+                        [GaussianElimination.ConstantKey] = at.Position.Y,
+                    });
                     break;
-                }
-    
+
                 case Between between:
-                {
-                    var labelSymbol = GetLabelSymbols(between.Label);
-                    var aSymbol = GetLabelSymbols(between.A);
-                    var bSymbol = GetLabelSymbols(between.B);
-    
-                    solver.Add(ctx.MkEq(labelSymbol.X, ctx.MkDiv(ctx.MkAdd(aSymbol.X, bSymbol.X), ctx.MkInt(2))));
-                    solver.Add(ctx.MkEq(labelSymbol.Y, ctx.MkDiv(ctx.MkAdd(aSymbol.Y, bSymbol.Y), ctx.MkInt(2))));
+                    // l = (a + b) / 2 
+                    // 2l - a - b = 0 
+                    solver.AddRow(new Dictionary<string, decimal>
+                    {
+                        [$"{between.Label}_x"] = 2,
+                        [$"{between.A}_x"] = -1,
+                        [$"{between.B}_x"] = -1,
+                        [GaussianElimination.ConstantKey] = 0,
+                    });
+
+                    solver.AddRow(new Dictionary<string, decimal>
+                    {
+                        [$"{between.Label}_y"] = 2,
+                        [$"{between.A}_y"] = -1,
+                        [$"{between.B}_y"] = -1,
+                        [GaussianElimination.ConstantKey] = 0,
+                    });
                     break;
-                }
-    
+
                 case From from:
-                {
-                    var labelSymbol = GetLabelSymbols(from.Label);
-                    var aSymbol = GetLabelSymbols(from.Base);
-    
-                    solver.Add(ctx.MkEq(labelSymbol.X, ctx.MkAdd(aSymbol.X, ctx.MkInt(from.Offset.X))));
-                    solver.Add(ctx.MkEq(labelSymbol.Y, ctx.MkAdd(aSymbol.Y, ctx.MkInt(from.Offset.Y))));
-                }
+                    // l = b + offset
+                    // l - b = offset
+                    solver.AddRow(new Dictionary<string, decimal>
+                    {
+                        [$"{from.Label}_x"] = 1,
+                        [$"{from.Base}_x"] = -1,
+                        [GaussianElimination.ConstantKey] = from.Offset.X,
+                    });
+
+                    solver.AddRow(new Dictionary<string, decimal>
+                    {
+                        [$"{from.Label}_y"] = 1,
+                        [$"{from.Base}_y"] = -1,
+                        [GaussianElimination.ConstantKey] = from.Offset.Y,
+                    });
                     break;
             }
         }
-    
-        var result = solver.Check();
-        if (result is not Status.SATISFIABLE)
-        {
-            throw new InvalidOperationException("Failed to solve");
-        }
-    
-        var x = (RatNum)solver.Model.Evaluate(symbols[destination].X);
-        var y = (RatNum)solver.Model.Evaluate(symbols[destination].Y);
-    
+
+        var solution = solver.Solve();
+
+        var x = (int)solution.GetValueOrDefault($"{destination}_x");
+        var y = (int)solution.GetValueOrDefault($"{destination}_y");
+
         return $"{x},{y}";
-    
-        (RealExpr X, RealExpr Y) GetLabelSymbols(string label)
+    }
+
+    private class GaussianElimination
+    {
+        public const string ConstantKey = "constant";
+
+        private readonly List<IReadOnlyDictionary<string, decimal>> _rows = [];
+        public void AddRow(IReadOnlyDictionary<string, decimal> row) => _rows.Add(row);
+
+        public IReadOnlyDictionary<string, decimal> Solve()
         {
-            if (symbols.TryGetValue(label, out var existing))
+            var keys = _rows.SelectMany(x => x.Keys).Distinct().ToList();
+
+            // move constant column to the end
+            if (!keys.Remove(ConstantKey)) throw new Exception();
+            keys.Add(ConstantKey);
+
+            var a = BuildMatrixFromRows(keys);
+
+            var m = a.Length;
+            var n = keys.Count;
+
+            var pivotRow = 0;
+            for (var col = 0; col < n - 1; col++)
             {
-                return existing;
+                if (pivotRow >= m)
+                {
+                    break;
+                }
+
+                // 1. Find the first nonzero entry in 'col' at or below 'pivot_row'
+                var swapRow = -1;
+                for (var i = pivotRow; i < m; i++)
+                {
+                    if (a[i][col] == 0)
+                    {
+                        continue;
+                    }
+
+                    swapRow = i;
+                    break;
+                }
+
+                // If the entire column below is zero, move to the next column
+                if (swapRow == -1)
+                {
+                    continue;
+                }
+
+                // 2. Swap the current pivot_row with swap_row
+                if (swapRow != pivotRow)
+                {
+                    (a[pivotRow], a[swapRow]) = (a[swapRow], a[pivotRow]);
+                }
+
+                // 3. Normalise pivot row so the pivot becomes 1
+                var pivot = a[pivotRow][col];
+                if (pivot != 1)
+                {
+                    for (var j = col; j < n; j++)
+                    {
+                        a[pivotRow][j] /= pivot;
+                    }
+                }
+
+                // 4. Eliminate entries above and below the pivot
+                for (var i = 0; i < m; i++)
+                {
+                    if (i == pivotRow)
+                    {
+                        continue;
+                    }
+
+                    var factor = a[i][col];
+                    if (factor == 0)
+                    {
+                        continue;
+                    }
+
+                    for (var j = col; j < n; j++)
+                    {
+                        a[i][j] -= factor * a[pivotRow][j];
+                    }
+                }
+
+                // Advance to the next row only after a valid pivot is processed
+                pivotRow++;
             }
-    
-            return symbols[label] = (ctx.MkRealConst(label + "_x"), ctx.MkRealConst(label + "_y"));
+
+            return BuildResultFromMatrix(keys, a);
+        }
+
+        private decimal[][] BuildMatrixFromRows(List<string> keys)
+        {
+            var a = new decimal[_rows.Count][];
+
+            for (var i = 0; i < _rows.Count; i++)
+            {
+                var row = _rows[i];
+                var rowA = a[i] = new decimal[keys.Count];
+
+                for (var j = 0; j < keys.Count; j++)
+                {
+                    rowA[j] = row.GetValueOrDefault(keys[j]);
+                }
+            }
+
+            return a;
+        }
+        
+        private static IReadOnlyDictionary<string, decimal> BuildResultFromMatrix(List<string> keys, decimal[][] a)
+        {
+            var result = new Dictionary<string, decimal>();
+
+            var n = a[0].Length;
+            
+            row: foreach (var row in a)
+            {
+                // valid row iff only single value is 1 and rest are 0
+                var index = -1;
+
+                for (var j = 0; j < n - 1; j++)
+                {
+                    if (row[j] == 0)
+                    {
+                        continue;
+                    }
+
+                    if (index != -1 || row[j] != 1)
+                    {
+                        continue row;
+                    }
+
+                    index = j;
+                }
+
+                result[keys[index]] = row[n - 1];
+            }
+
+            return result;
         }
     }
 }
