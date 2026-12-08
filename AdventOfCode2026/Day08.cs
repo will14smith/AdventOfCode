@@ -23,11 +23,11 @@ public partial class Day08 : Day<Day08.Model, string, string>
 
     [Sample("Seed: abcde\nPassword start: 60\nPassword length: 8\n", "edebcaac")]
     protected override string Part2(Model input) => Solve(input, 100_000_000_000_000);
-    
+
     private static string Solve(Model input, long offset)
     {
         var buffer = new StringBuilder();
-        
+
         for (var i = 0; i < input.Length; i++)
         {
             var x = GetSeedIndex(offset + input.Start + i - 1, input.Seed.Length);
@@ -38,8 +38,8 @@ public partial class Day08 : Day<Day08.Model, string, string>
     }
 
     private static long Triangle(long n) => n * (n + 1) / 2;
-    private static long ClosestRootBefore(long n) => (long)Math.Floor((1 + Math.Sqrt(1 + 8 * n)) / 2);
-    
+    private static long ClosestRootBefore(long n) => (long)Math.Floor((-1 + Math.Sqrt(1 + 8 * n)) / 2);
+
     private static long GetSeedIndex(long i, int seedLength)
     {
         // seed is 5 long
@@ -72,11 +72,11 @@ public partial class Day08 : Day<Day08.Model, string, string>
 
         // n^2 - n - 2i = 0
         // n = (1 + sqrt(1 + 4 * 2*i)) / 2
-        
+
         while (i >= seedLength)
         {
             // step 1: find start of reverse sequence
-            var n = ClosestRootBefore(i - seedLength) - 1;
+            var n = ClosestRootBefore(i - seedLength);
             var j = Triangle(n) + seedLength;
 
             // step 2: reduce to lower index, then repeat
