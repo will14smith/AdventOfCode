@@ -34,4 +34,11 @@ public class Grid<TElement>
     }
 
     public TElement Get(Position position) => this[position];
+    
+    public Grid<TElement> Clone()
+    {
+        var newElements = new TElement[Width * Height];
+        Array.Copy(_elements, newElements, _elements.Length);
+        return new Grid<TElement>(newElements, Width);
+    }
 }
