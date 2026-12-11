@@ -59,7 +59,7 @@ public abstract class Day<TModel, TResult1, TResult2> : Day
         var stopwatch = new Stopwatch();
         
         stopwatch.Restart();
-        var data = Parse(input);
+        var data = Parse(input.Replace("\r\n", "\n"));
         stopwatch.Stop();
         Output.WriteLine($"[*] Parsed input in {Math.Round(stopwatch.Elapsed.TotalMilliseconds, 2)}ms");
 
